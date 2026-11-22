@@ -48,27 +48,50 @@ the live dashboard first, then the launch wizard with the agent loop.
 
 ## 2. Launch wizard + agent loop (agent deploy flow)
 
+Status: built 2026-11-22 (prepare + approval). Judge-mode testnet deploy
+is the next step, not built yet.
+
 ### Requirements
 
 - Each night, the agent prepares tonight's launch package by itself:
-  - next theme from the launch theme queue,
-  - pixel art for the collection,
+  - next theme from the launch theme queue (`launch-queue.json`, six fresh
+    Chinese luck/wealth themes, each with a 12×12 pixel-art quadrant,
+    story and form names),
+  - pixel art for the collection (quadrant mirrored on both axes to a
+    24×24 grid, drawn as on-chain SVG rects exactly like the hand-built
+    collections),
   - metadata,
   - contract initcode built from the owner's standard template,
   - the predicted CREATE2 address of the new collection.
 - The package is presented to the owner for one approval before anything is
-  broadcast.
-- **Judge mode:** the same flow deploys for real on BSC testnet, so judges
-  can trigger a full deploy themselves.
+  broadcast. Approval is recorded in `data/launch-plan.json`; the package
+  (source, `build_info.json`, `calldata.txt`) is saved under
+  `data/launches/<slug>/`.
+- **Judge mode (next step, not built yet):** the same flow deploys for real
+  on BSC testnet, so judges can trigger a full deploy themselves.
 - **Mainnet:** the app prepares only. Broadcasting stays in the owner's
   Binance wallet flow — the app prepares, the wallet signs. There is no
-  in-app wallet signing and no sweeping of real funds.
+  in-app wallet signing and no sweeping of real funds. Daily mainnet
+  launches are stopped by the owner's word since 20 Nov 2026; the wizard
+  only ever prepares and presents.
 
 ### Design notes
 
 - The contract template used by the wizard (template-withdrawable standard)
   predates the hackathon and is disclosed as a pre-existing asset; the
   wizard, agent loop and dashboard are new work.
+- CREATE2 prediction is deterministic: salt = keccak256 of `"<slug>-v1"`,
+  initcode = creation bytecode ++ constructor args (owner, payout), factory
+  `0x4e59b44847b379578588920cA78FbF26c0B4956C` — the same scheme as the
+  nightly `build_collection.py`. Keccak-256 is implemented in pure JS
+  (`lib/keccak.js`) and verified against the Guardian Lion build record and
+  the Python reference (`node lib/keccak.test.js`). Compilation uses a
+  fixed staging path (`data/build/<slug>/`) because solc embeds the source
+  path in the metadata hash — a random temp dir would change the predicted
+  address on every build.
+- Standing mint economics (user's decision, 2026-11-17): supply 888, first
+  88 free, 0.0005 BNB after, max 5/wallet, 5% royalty, Agent ID gate.
+  Terms are editable in the wizard and validated server-side.
 
 ## 3. Insights feed (v1, rule-based)
 

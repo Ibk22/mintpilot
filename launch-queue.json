@@ -1,0 +1,209 @@
+{
+ "note": "Launch theme queue for the MintPilot wizard. Fresh Chinese luck/wealth themes in the same vein as the launched collections. None of these repeats a launched theme (Pixiu, Dragon, Horse, Money Tree, Yuanbao, Lucky Dog, Qilin, Phoenix, Fortune Bat, Jade Rabbit, Lucky Cat, Prosperity Crane, Wealth Gourd, Golden Pig, Red Lantern, Lucky Bamboo, Guardian Lion, Prosperity Turtle, Caishen, Jinli, Fortune Cats, Jin Chan, Agent Cats, Gelede, Agent Ducks, Owls, Frogs, Goats, Bears, Pandas). The wizard takes the first theme that has not launched yet. Pixel maps are 12x12 quadrants, mirrored on both axes to a 24x24 grid: B = body colour, A = accent colour, T = gold, . = empty. Treasures are the shared set (None, Pearl, Gold Coin, Gold Ingot, Lucky Fish) with matching on-chain visuals; per-theme flavour lives in the forms, story and pixel art.",
+ "themes": [
+  {
+   "contract": "LotusAgents",
+   "english": "Lotus Agents",
+   "forms": [
+    "Blooming Lotus",
+    "Half Bloom",
+    "Seed Pod"
+   ],
+   "name": "莲花 Agents",
+   "pixels": [
+    "...........A",
+    "..........AB",
+    ".........ABB",
+    "........ABBB",
+    ".......ABBBB",
+    "......ABBBBB",
+    ".....ABBBBBB",
+    "....ABBBBBBB",
+    "...ABBBBBBBB",
+    "..ABBBBBBBBB",
+    ".ABBBBBBBBBB",
+    "ABBBBBBBBBBT"
+   ],
+   "slug": "lotus-agents",
+   "story": "Lotus Agents are 888 pixel lotus flowers living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. The lotus rises clean from muddy water, so in Chinese tradition it means purity, rebirth and a fresh start - a lotus in the home keeps the year clean and the luck coming.",
+   "symbol": "LOTUS",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  },
+  {
+   "contract": "PeonyAgents",
+   "english": "Peony Agents",
+   "forms": [
+    "Full Bloom",
+    "Budding",
+    "Layered Bloom"
+   ],
+   "name": "牡丹 Agents",
+   "pixels": [
+    "...........B",
+    "..........BB",
+    ".........BBB",
+    "........BBBA",
+    ".......BBBAA",
+    "......BBBAAA",
+    ".....BBBAAAB",
+    "....BBBAAABB",
+    "...BBBAAABBB",
+    "..BBBAAABBBB",
+    ".BBBAAABBBBB",
+    "BBBAAABBBBBT"
+   ],
+   "slug": "peony-agents",
+   "story": "Peony Agents are 888 pixel peonies living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. The peony is the king of flowers and the old symbol of wealth, honour and a full house - a peony in bloom means prosperity is already on its way.",
+   "symbol": "PEONY",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  },
+  {
+   "contract": "DoubleFishAgents",
+   "english": "Double Fish Agents",
+   "forms": [
+    "Circling Pair",
+    "Leaping",
+    "Ripples"
+   ],
+   "name": "双鱼 Agents",
+   "pixels": [
+    "...........B",
+    "..........B.",
+    ".........B..",
+    "........B...",
+    ".......B...A",
+    "......B...A.",
+    ".....B...A..",
+    "....B...A...",
+    "...B...A....",
+    "..B...A.....",
+    ".B...A......",
+    "B...A......T"
+   ],
+   "slug": "double-fish-agents",
+   "story": "Double Fish Agents are 888 pixel twin fish living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. Fish sound like abundance, and two fish circling means surplus year after year - the oldest wish for a household that never runs dry.",
+   "symbol": "FISH",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  },
+  {
+   "contract": "FuAgents",
+   "english": "Fu Agents",
+   "forms": [
+    "Sealed Fortune",
+    "Open Seal",
+    "Golden Seal"
+   ],
+   "name": "福 Agents",
+   "pixels": [
+    "BBBBBBBBBBBB",
+    "B...........",
+    "B.BBBBBBBB..",
+    "B.B......B..",
+    "B.B.BBBB.B..",
+    "B.B.B..B.B..",
+    "B.B.B..B.B..",
+    "B.B.BBBB.B..",
+    "B.B......B..",
+    "B.BBBBBBBB..",
+    "B...........",
+    "BBBBBBBBBBBT"
+   ],
+   "slug": "fu-agents",
+   "story": "Fu Agents are 888 pixel fortune seals living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. Fu is the character for good fortune itself, pasted on doors every New Year upside down so the luck pours in - a seal of it carries the blessing wherever it goes.",
+   "symbol": "FU",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  },
+  {
+   "contract": "DeerAgents",
+   "english": "Deer Agents",
+   "forms": [
+    "Alert Stag",
+    "Grazing",
+    "Spotted Fawn"
+   ],
+   "name": "鹿 Agents",
+   "pixels": [
+    "B.B.........",
+    "BBB.........",
+    ".BB.........",
+    "..BB........",
+    "...BB.BBBBBB",
+    "....BBBBBBBB",
+    "....BBBBBBBB",
+    ".....BBBBBBB",
+    ".....BBABBBB",
+    ".....BBBBBBB",
+    "....BBBBBBBB",
+    "....BBBBBBBT"
+   ],
+   "slug": "deer-agents",
+   "story": "Deer Agents are 888 pixel spotted deer living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. Deer sound like the word for a good salary, so a deer means a promotion and a fat pay packet on the way - and the spotted sika is the messenger of the god of longevity.",
+   "symbol": "DEER",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  },
+  {
+   "contract": "PlumBlossomAgents",
+   "english": "Plum Blossom Agents",
+   "forms": [
+    "Winter Bloom",
+    "Five Petals",
+    "Snow Blossom"
+   ],
+   "name": "梅花 Agents",
+   "pixels": [
+    "...........B",
+    ".....BBB..BB",
+    "....BBBBB.BB",
+    "...BBBBBBB.B",
+    "..BBBBBBBBBB",
+    "..BBBBBBBBB.",
+    "...BBBBBBB..",
+    "....BBBBB...",
+    ".....BBB....",
+    "............",
+    "............",
+    "...........T"
+   ],
+   "slug": "plum-blossom-agents",
+   "story": "Plum Blossom Agents are 888 pixel plum blossoms living 100% on BNB Chain - every pixel is drawn by the smart contract, no IPFS, nothing can rug the art. Only wallets holding a Binance .ai Agent ID can mint. Plum blossom opens in the snow before spring, so it means endurance, hope and a win that comes before anyone else sees it - the first flower of the year, and the toughest.",
+   "symbol": "PLUM",
+   "treasures": [
+    "None",
+    "Pearl",
+    "Gold Coin",
+    "Gold Ingot",
+    "Lucky Fish"
+   ]
+  }
+ ]
+}

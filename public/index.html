@@ -48,6 +48,37 @@
   .err { color: #e5534b; font-size: 12px; }
   .empty { color: #8b93a5; padding: 30px 14px; }
   .foot { color: #8b93a5; font-size: 12.5px; line-height: 1.55; margin-top: 14px; }
+  .steps { display: flex; gap: 8px; margin: 4px 0 16px; flex-wrap: wrap; }
+  .step { color: #8b93a5; font-size: 12.5px; font-weight: 600; padding: 5px 10px;
+          border: 1px solid #232a3d; border-radius: 20px; }
+  .step.on { color: #111; background: #f0b90b; border-color: #f0b90b; }
+  .step.done { color: #f0b90b; border-color: #f0b90b; }
+  .wizard-grid { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .art { text-align: center; }
+  .art svg { border: 1px solid #232a3d; border-radius: 12px; image-rendering: pixelated; }
+  .art-cap { color: #8b93a5; font-size: 12.5px; margin-top: 8px; max-width: 200px; }
+  .wizard-grid > div:last-child { flex: 1; min-width: 280px; }
+  .field-label { color: #8b93a5; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; display: block; margin-bottom: 5px; }
+  .field, select.field { background: #0b0e14; color: #e6e9ef; border: 1px solid #232a3d;
+          border-radius: 8px; padding: 8px 10px; font-size: 14px; width: 100%; }
+  input.field { width: auto; }
+  .terms { display: flex; flex-wrap: wrap; gap: 14px; margin: 12px 0; }
+  .terms label { color: #8b93a5; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .terms input { width: 110px; }
+  .kv-list { margin: 10px 0; }
+  .kv { display: flex; gap: 12px; font-size: 14px; padding: 4px 0; border-bottom: 1px solid #1a2030; }
+  .kv .k { color: #8b93a5; min-width: 170px; }
+  .kv .v { font-weight: 600; word-break: break-all; }
+  .kv code { font-size: 12px; }
+  code.mono { font-size: 12px; word-break: break-all; }
+  .approve-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .approve-row .field { flex: 1; min-width: 180px; }
+  button.ghost { background: transparent; color: #e6e9ef; border: 1px solid #232a3d; }
+  .banner { border-radius: 10px; padding: 12px 14px; font-size: 14px; margin-bottom: 12px; }
+  .banner.ok { background: #122b1a; border: 1px solid #2e7d5b; }
+  .banner.no { background: #2b1616; border: 1px solid #8b2f2f; }
+  .banner a { color: #f0b90b; }
+  .wz-status { margin-left: 10px; font-size: 13px; color: #8b93a5; }
 </style>
 </head>
 <body>
@@ -88,6 +119,15 @@
     </div>
   </section>
 
+  <section class="panel" id="wizard-panel">
+    <h2>Launch wizard</h2>
+    <p class="note">The agent prepares tonight's launch by itself — theme from the queue, pixel art,
+      metadata, contract initcode and the predicted CREATE2 address — and presents it for one approval.
+      <strong>Nothing is deployed or broadcast by this app.</strong> An approved package is handed to the
+      owner's wallet to sign; on mainnet nothing moves until the owner signs in their Binance wallet flow.</p>
+    <div id="wizard-body"><p class="note">Loading the launch queue…</p></div>
+  </section>
+
   <div class="tablewrap">
     <table>
       <thead>
@@ -107,65 +147,6 @@
   <p class="foot" id="velocity-note"></p>
 </main>
 
-<script>
-const $ = (id) => document.getElementById(id);
-const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
-const fmt = (n) => n === null || n === undefined ? '—' : n.toLocaleString('en-US');
-const fmtBnb = (n) => n === null || n === undefined ? '—' : n.toFixed(6) + ' BNB';
-const fmtVel = (n) => n === null || n === undefined ? 'n/a' : n.toFixed(1);
-
-async function load() {
-  const btn = $('refresh');
-  btn.disabled = true;
-  try {
-    const res = await fetch('/api/collections');
-    const data = await res.json();
-    if (data.error) throw new Error(data.error);
-    const t = data.totals;
-    $('t-collections').textContent = fmt(t.collections);
-    $('t-minted').textContent = fmt(t.minted);
-    $('t-revenue').textContent = fmtBnb(t.estRevenueBnb) +
-      (t.estRevenueUsd !== null && t.estRevenueUsd !== undefined ? '  (≈ $' + t.estRevenueUsd.toFixed(2) + ')' : '');
-    $('t-balance').textContent = fmtBnb(t.balanceBnb) +
-      (t.balanceUsd !== null && t.balanceUsd !== undefined ? '  (≈ $' + t.balanceUsd.toFixed(2) + ')' : '');
-    $('t-price').textContent = data.bnbUsd ? '$' + data.bnbUsd.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—';
-    $('r-total').textContent = fmtBnb(t.estRevenueBnb) +
-      (t.estRevenueUsd !== null && t.estRevenueUsd !== undefined ? ' (≈ $' + t.estRevenueUsd.toFixed(2) + ')' : '');
-    $('r-paid').textContent = fmt(t.paidMints);
-    $('r-free').textContent = fmt(t.freeMints);
-    $('r-waiting').textContent = fmtBnb(t.balanceBnb);
-    $('r-known').textContent = fmt(t.revenueKnown) + ' of ' + fmt(t.collections) + ' collections';
-    $('updated').textContent = 'Updated ' + new Date(data.updatedAt).toLocaleTimeString() + ' · auto-refreshes every 60s';
-    $('velocity-note').textContent = data.velocityAvailable
-      ? 'Velocity counts mint events (ERC-721 transfers from the zero address) over the trailing ' + data.velocityWindowDays + ' days, divided by ' + data.velocityWindowDays + '.'
-      : 'Mint velocity is unavailable right now: the RPC endpoint in use does not serve eth_getLogs, so recent mint events cannot be counted. No number is shown rather than a guessed one. Point BSC_RPC at a log-capable endpoint to enable it.';
-    const rows = [...data.collections].sort((a, b) => (b.minted || 0) - (a.minted || 0));
-    $('rows').innerHTML = rows.map((c) => `
-      <tr>
-        <td>
-          <span class="cname">${escapeHtml(c.name)}</span><span class="sym">${escapeHtml(c.symbol || '')}</span><br>
-          <span class="addr" title="${c.address}"><a href="https://bscscan.com/address/${c.address}" target="_blank" rel="noopener">${short(c.address)}</a></span>
-          ${c.ok ? '' : '<div class="err">Live read failed for this contract.</div>'}
-        </td>
-        <td>${fmt(c.minted)}</td>
-        <td>${fmtVel(c.velocityPerDay)}</td>
-        <td>${c.paidMints === null || c.paidMints === undefined ? 'n/a' : fmt(c.paidMints)}</td>
-        <td>${c.priceBnb === null || c.priceBnb === undefined ? 'n/a' : fmtBnb(c.priceBnb)}</td>
-        <td>${c.estRevenueBnb === null || c.estRevenueBnb === undefined ? 'n/a' : fmtBnb(c.estRevenueBnb)}</td>
-        <td>${fmtBnb(c.balanceBnb)}</td>
-      </tr>`).join('');
-  } catch (e) {
-    $('updated').textContent = 'Could not load live data: ' + e.message;
-  } finally {
-    btn.disabled = false;
-  }
-}
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-}
-$('refresh').addEventListener('click', load);
-load();
-setInterval(load, 60000);
-</script>
+<script src="/app.js"></script>
 </body>
 </html>

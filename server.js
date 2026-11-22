@@ -15,6 +15,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const launch = require('./lib/launch');
 
 const PORT = process.env.PORT || 4173;
 const RPC_URL = process.env.BSC_RPC || 'https://bsc-dataseed.binance.org';
@@ -361,10 +362,109 @@ async function fetchBnbUsd() {
   return priceCache.value; // may be null -> UI shows BNB only
 }
 
+// ---------- Launch wizard ----------
+
+// The wizard prepares a launch package and records the owner's approval.
+// It never deploys, mints, signs or broadcasts anything: an approved
+// package is handed to the owner's wallet flow to sign. Daily mainnet
+// launches are stopped by the owner's word since 20 Nov 2026, so the
+// wizard only ever prepares and presents.
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 65536) { req.destroy(); reject(new Error('body too large')); }
+    });
+    req.on('end', () => {
+      if (!body) return resolve({});
+      try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('invalid JSON body')); }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(obj));
+}
+
+function launchState() {
+  return {
+    queue: launch.listThemes().map((t) => ({
+      slug: t.slug, contract: t.contract, name: t.name, english: t.english,
+      symbol: t.symbol, story: t.story, forms: t.forms, pixels: t.pixels,
+      launched: t.launched,
+    })),
+    next: (() => { const n = launch.nextTheme(); return n ? n.slug : null; })(),
+    plan: launch.loadPlan(),
+    constants: {
+      factory: launch.FACTORY, owner: launch.OWNER, payout: launch.PAYOUT,
+      deployer: launch.DEPLOYER, agentId: launch.AGENT_ID,
+    },
+    defaults: launch.DEFAULT_TERMS,
+    solcAvailable: launch.solcAvailable(),
+  };
+}
+
+function packageSummary(pkg) {
+  const { source, ...rest } = pkg;
+  return { ...rest, sourceLength: source ? source.length : 0 };
+}
+
+async function handleLaunch(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/launch') {
+    sendJson(res, 200, launchState());
+    return;
+  }
+  if (req.method === 'POST' && url.pathname === '/api/launch/prepare') {
+    try {
+      const body = await readJsonBody(req);
+      const theme = body.slug ? launch.getTheme(body.slug) : launch.nextTheme();
+      if (!theme) {
+        sendJson(res, 404, { error: body.slug ? 'Unknown theme: ' + body.slug : 'No unlaunched theme in the queue' });
+        return;
+      }
+      if (theme.launched) { sendJson(res, 400, { error: theme.english + ' already launched' }); return; }
+      const terms = launch.validateTerms(body.terms || {});
+      const pkg = await launch.buildPackage(theme, terms);
+      sendJson(res, 200, { package: packageSummary(pkg), plan: launch.loadPlan() });
+    } catch (e) {
+      sendJson(res, 400, { error: String(e && e.message || e) });
+    }
+    return;
+  }
+  if (req.method === 'POST' && (url.pathname === '/api/launch/approve' || url.pathname === '/api/launch/reject')) {
+    try {
+      const body = await readJsonBody(req);
+      const status = url.pathname.endsWith('/approve') ? 'approved' : 'rejected';
+      const plan = launch.decide(body.slug, status, body.reason || null);
+      sendJson(res, 200, { plan });
+    } catch (e) {
+      sendJson(res, 400, { error: String(e && e.message || e) });
+    }
+    return;
+  }
+  if (req.method === 'GET' && url.pathname.startsWith('/api/launch/source/')) {
+    const slug = decodeURIComponent(url.pathname.slice('/api/launch/source/'.length));
+    const pkg = launch.loadPackage(slug);
+    if (!pkg) { sendJson(res, 404, { error: 'No package for ' + slug }); return; }
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end(pkg.source);
+    return;
+  }
+  sendJson(res, 404, { error: 'Unknown launch route' });
+}
+
 // ---------- HTTP ----------
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/launch')) {
+    await handleLaunch(req, res, url);
+    return;
+  }
   if (url.pathname === '/api/collections') {
     try {
       const [data, bnbUsd, velocity] = await Promise.all([
@@ -401,6 +501,12 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(502, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: String(err && err.message || err) }));
     }
+    return;
+  }
+  if (url.pathname === '/app.js') {
+    const js = fs.readFileSync(path.join(__dirname, 'public', 'app.js'));
+    res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+    res.end(js);
     return;
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {

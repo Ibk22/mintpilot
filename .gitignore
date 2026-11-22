@@ -1,3 +1,6 @@
+# MintPilot runtime state (launch plans, prepared packages, solc staging)
+data/
+
 # Dependencies
 node_modules/
 
