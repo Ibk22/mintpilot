@@ -16,6 +16,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const launch = require('./lib/launch');
+const judge = require('./lib/judge');
 
 const PORT = process.env.PORT || 4173;
 const RPC_URL = process.env.BSC_RPC || 'https://bsc-dataseed.binance.org';
@@ -362,6 +363,65 @@ async function fetchBnbUsd() {
   return priceCache.value; // may be null -> UI shows BNB only
 }
 
+// ---------- Insights feed (rule-based, from the same live data) ----------
+
+// Plain-language notes computed from the dashboard's live reads. Every
+// note is a direct restatement of numbers fetched in the same request —
+// no estimates beyond the ones the dashboard already labels, and a rule
+// whose data is missing simply produces no note.
+function buildInsights(data, velocity) {
+  const out = [];
+  const cols = data.collections.filter((c) => c.ok);
+  const fmtB = (n) => n === null || n === undefined ? '—' : n.toFixed(6) + ' BNB';
+
+  if (data.totalMinted > 0) {
+    out.push('The fleet stands at ' + data.totalMinted.toLocaleString('en-US') +
+      ' NFTs minted across ' + cols.length + ' collections.');
+  }
+
+  const waiting = cols.filter((c) => c.balanceBnb > 0).sort((a, b) => b.balanceBnb - a.balanceBnb);
+  if (data.totalBalanceBnb > 0 && waiting.length) {
+    out.push(fmtB(data.totalBalanceBnb) + ' is waiting in contracts right now — the largest share, ' +
+      fmtB(waiting[0].balanceBnb) + ', sits in ' + waiting[0].name + '.');
+  }
+
+  const rev = cols.filter((c) => c.estRevenueBnb !== null && c.estRevenueBnb > 0)
+    .sort((a, b) => b.estRevenueBnb - a.estRevenueBnb);
+  if (rev.length) {
+    out.push(rev[0].name + ' leads lifetime mint revenue at an estimated ' + fmtB(rev[0].estRevenueBnb) +
+      ' from ' + (rev[0].paidMints || 0).toLocaleString('en-US') + ' paid mints.');
+  }
+
+  if (velocity) {
+    const active = cols
+      .map((c) => ({ name: c.name, mints: velocity.get(c.address.toLowerCase()) || 0 }))
+      .sort((a, b) => b.mints - a.mints);
+    const total7 = active.reduce((s, c) => s + c.mints, 0);
+    if (total7 > 0 && active.length > 1) {
+      const fast = active[0];
+      const rest = active.slice(1).filter((c) => c.mints > 0);
+      if (fast.mints > 0 && rest.length) {
+        const slow = rest[rest.length - 1];
+        const ratio = Math.round((fast.mints / slow.mints) * 10) / 10;
+        if (ratio >= 1.5) {
+          out.push(fast.name + ' is minting about ' + ratio + '× as fast as ' + slow.name +
+            ' — ' + fast.mints + ' vs ' + slow.mints + ' mints in the last 7 days.');
+        } else {
+          out.push(fast.name + ' is the fastest minter right now, with ' + fast.mints +
+            ' mints in the last 7 days (' + Math.round((fast.mints / VELOCITY_DAYS) * 10) / 10 + '/day).');
+        }
+      }
+      const quiet = active.filter((c) => c.mints === 0);
+      if (quiet.length && quiet.length < active.length) {
+        out.push(quiet.length + ' collection' + (quiet.length === 1 ? ' has' : 's have') +
+          ' had no mints in the last 7 days: ' + quiet.slice(0, 5).map((c) => c.name).join(', ') +
+          (quiet.length > 5 ? '…' : '') + '.');
+      }
+    }
+  }
+  return out.slice(0, 6);
+}
+
 // ---------- Launch wizard ----------
 
 // The wizard prepares a launch package and records the owner's approval.
@@ -457,10 +517,58 @@ async function handleLaunch(req, res, url) {
   sendJson(res, 404, { error: 'Unknown launch route' });
 }
 
+// ---------- Judge mode (BSC testnet) ----------
+
+// The same launch flow, executed for real on BSC testnet (chain 97) with
+// a testnet-only deployer key — see lib/judge.js. This is the ONLY part
+// of the app that broadcasts, and it can only reach chain 97.
+
+async function handleJudge(req, res, url) {
+  try {
+    if (req.method === 'GET' && url.pathname === '/api/judge') {
+      sendJson(res, 200, await judge.status());
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/judge/mock') {
+      sendJson(res, 200, { mock: await judge.deployMock() });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/judge/prepare') {
+      const body = await readJsonBody(req);
+      const pkg = await judge.prepare(body);
+      const { source, ...rest } = pkg;
+      sendJson(res, 200, { package: { ...rest, sourceLength: source ? source.length : 0 }, plan: judge.loadPlan() });
+      return;
+    }
+    if (req.method === 'POST' && (url.pathname === '/api/judge/approve' || url.pathname === '/api/judge/reject')) {
+      const body = await readJsonBody(req);
+      const plan = judge.decide(body.slug, url.pathname.endsWith('/approve') ? 'approved' : 'rejected', body.reason || null);
+      sendJson(res, 200, { plan });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/judge/deploy') {
+      sendJson(res, 200, { deployment: await judge.deploy() });
+      return;
+    }
+    if (req.method === 'POST' && url.pathname === '/api/judge/mint') {
+      const body = await readJsonBody(req);
+      sendJson(res, 200, { mint: await judge.mintOne(body.slug || null) });
+      return;
+    }
+    sendJson(res, 404, { error: 'Unknown judge route' });
+  } catch (e) {
+    sendJson(res, 400, { error: String(e && e.message || e) });
+  }
+}
+
 // ---------- HTTP ----------
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/judge')) {
+    await handleJudge(req, res, url);
+    return;
+  }
   if (url.pathname.startsWith('/api/launch')) {
     await handleLaunch(req, res, url);
     return;
@@ -478,10 +586,12 @@ const server = http.createServer(async (req, res) => {
         c.mints7d = mints;
         c.velocityPerDay = mints !== null ? Math.round((mints / VELOCITY_DAYS) * 10) / 10 : null;
       }
+      const insights = buildInsights(data, velocity);
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({
         updatedAt: new Date().toISOString(),
         bnbUsd,
+        insights,
         velocityWindowDays: VELOCITY_DAYS,
         velocityAvailable: velocity !== null,
         totals: {

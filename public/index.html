@@ -79,6 +79,16 @@
   .banner.no { background: #2b1616; border: 1px solid #8b2f2f; }
   .banner a { color: #f0b90b; }
   .wz-status { margin-left: 10px; font-size: 13px; color: #8b93a5; }
+  .insights { list-style: none; margin: 6px 0 0; padding: 0; }
+  .insights li { padding: 8px 0 8px 22px; position: relative; font-size: 14.5px;
+                 border-bottom: 1px solid #1a2030; line-height: 1.5; }
+  .insights li:last-child { border-bottom: 0; }
+  .insights li::before { content: "◆"; color: #f0b90b; position: absolute; left: 2px; font-size: 11px; top: 12px; }
+  .insights .empty-note { color: #8b93a5; padding-left: 0; }
+  .insights .empty-note::before { content: ""; }
+  .judge-badge { display: inline-block; background: #2b2110; color: #f0b90b; border: 1px solid #f0b90b;
+                 border-radius: 20px; font-size: 11.5px; font-weight: 700; padding: 3px 10px;
+                 letter-spacing: .05em; vertical-align: middle; margin-left: 8px; }
 </style>
 </head>
 <body>
@@ -119,6 +129,13 @@
     </div>
   </section>
 
+  <section class="panel" id="insights-panel">
+    <h2>Insights</h2>
+    <p class="note">Plain-language notes from the agent, computed from the same live reads as the
+      dashboard below — refreshed with it, never cached or hand-written.</p>
+    <ul class="insights" id="insights"><li class="empty-note">Reading the chain…</li></ul>
+  </section>
+
   <section class="panel" id="wizard-panel">
     <h2>Launch wizard</h2>
     <p class="note">The agent prepares tonight's launch by itself — theme from the queue, pixel art,
@@ -126,6 +143,16 @@
       <strong>Nothing is deployed or broadcast by this app.</strong> An approved package is handed to the
       owner's wallet to sign; on mainnet nothing moves until the owner signs in their Binance wallet flow.</p>
     <div id="wizard-body"><p class="note">Loading the launch queue…</p></div>
+  </section>
+
+  <section class="panel" id="judge-panel">
+    <h2>Judge mode<span class="judge-badge">BSC TESTNET · CHAIN 97</span></h2>
+    <p class="note">The full launch flow, executed for real on BSC testnet so judges can run it end to end:
+      prepare a collection, approve it, deploy it through the same CREATE2 factory the mainnet launches use,
+      then mint from it. Testnet changes only three things — the network, a testnet deployer wallet as owner/payout,
+      and a mock Agent ID contract standing in for the mainnet-only Binance .ai Agent ID gate.
+      <strong>No mainnet funds are involved at any point.</strong></p>
+    <div id="judge-body"><p class="note">Loading judge mode…</p></div>
   </section>
 
   <div class="tablewrap">

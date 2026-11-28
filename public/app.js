@@ -36,6 +36,12 @@ async function load() {
     $('velocity-note').textContent = data.velocityAvailable
       ? 'Velocity counts mint events (ERC-721 transfers from the zero address) over the trailing ' + data.velocityWindowDays + ' days, divided by ' + data.velocityWindowDays + '.'
       : 'Mint velocity is unavailable right now: the RPC endpoint in use does not serve eth_getLogs, so recent mint events cannot be counted. No number is shown rather than a guessed one. Point BSC_RPC at a log-capable endpoint to enable it.';
+    const ins = $('insights');
+    if (ins) {
+      ins.innerHTML = (data.insights && data.insights.length)
+        ? data.insights.map((t) => '<li>' + escapeHtml(t) + '</li>').join('')
+        : '<li class="empty-note">No insights from this read yet.</li>';
+    }
     const rows = [...data.collections].sort((a, b) => (b.minted || 0) - (a.minted || 0));
     $('rows').innerHTML = rows.map((c) => `
       <tr>
@@ -275,3 +281,183 @@ $('refresh').addEventListener('click', load);
 load();
 setInterval(load, 60000);
 refreshWizard();
+
+// ---------- judge mode (BSC testnet) ----------
+
+// Same prepare -> approve -> deploy flow as the wizard, executed on BSC
+// testnet by the server with a testnet-only key. The panel re-renders
+// from GET /api/judge after every step.
+const jz = { state: null, pkg: null, selectedSlug: null, error: null, busy: null, fresh: false };
+
+async function judgeFetch(path, body) {
+  const res = await fetch(path, body ? {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  } : {});
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+async function refreshJudge() {
+  try {
+    jz.state = await judgeFetch('/api/judge');
+    if (!jz.selectedSlug) jz.selectedSlug = jz.state.next;
+    renderJudge();
+  } catch (e) {
+    $('judge-body').innerHTML = '<p class="err">Could not load judge mode: ' + escapeHtml(e.message) + '</p>';
+  }
+}
+
+function judgeAct(id, label, fn) {
+  const btn = $(id);
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    jz.busy = label; jz.error = null; renderJudge();
+    try { await fn(); } catch (e) { jz.error = e.message; }
+    jz.busy = null;
+    await refreshJudge();
+  });
+}
+
+function renderJudge() {
+  const box = $('judge-body');
+  const st = jz.state;
+  if (!st) { box.innerHTML = '<p class="note">Loading judge mode…</p>'; return; }
+  const ex = st.explorer;
+  const dep = st.deployer;
+  const bal = dep.balanceBnb;
+  const lowBal = bal === null || bal < 0.005;
+  const plan = jz.fresh ? null : st.plan;
+  const status = (txt) => jz.busy
+    ? '<span class="wz-status">' + escapeHtml(jz.busy) + '…</span>'
+    : (jz.error ? '<span class="wz-status"><span class="err">' + escapeHtml(jz.error) + '</span></span>' : (txt || ''));
+
+  let html = '<div class="kv-list">' +
+    kv('Network', 'BSC Testnet (chain ' + st.chainId + ') · factory ' +
+      (st.factoryOnChain ? 'live at <a href="' + ex + '/address/' + st.factory + '" target="_blank" rel="noopener">' + short(st.factory) + '</a>' : 'not reachable')) +
+    kv('Testnet deployer', '<a href="' + ex + '/address/' + dep.address + '" target="_blank" rel="noopener">' + dep.address + '</a>') +
+    kv('Deployer balance', bal === null ? 'unavailable' : bal.toFixed(6) + ' tBNB' +
+      (lowBal ? ' — <span class="err">too low to deploy. Fund this address with free testnet BNB from a BSC testnet faucet (≈0.02 tBNB covers everything below), then refresh.</span>' : '')) +
+    kv('Mock Agent ID', st.mock
+      ? '<a href="' + ex + '/address/' + st.mock.address + '" target="_blank" rel="noopener">' + st.mock.address + '</a> · deployed ' + new Date(st.mock.at).toLocaleString()
+      : 'not deployed yet') +
+    '</div>';
+
+  if (!st.mock) {
+    html += '<p class="note"><strong>Step 0.</strong> Deploy the mock Agent ID contract — the testnet stand-in for the ' +
+      'mainnet-only Binance .ai Agent ID gate. Every testnet collection points its gate at it.</p>' +
+      '<button id="jz-mock"' + (jz.busy ? ' disabled' : '') + '>Deploy mock Agent ID (testnet)</button>' + status();
+    box.innerHTML = html;
+    judgeAct('jz-mock', 'Deploying the mock Agent ID', async () => { await judgeFetch('/api/judge/mock', {}); });
+    return;
+  }
+
+  // A deployed plan: show the result and the mint check.
+  if (plan && plan.status === 'deployed') {
+    const d = st.deployments.find((x) => x.slug === plan.slug);
+    const mint = st.mints.filter((m) => m.slug === plan.slug).slice(-1)[0];
+    html += '<div class="banner ok"><strong>Deployed on BSC testnet:</strong> ' + escapeHtml(plan.name) +
+      ' (' + escapeHtml(plan.symbol) + ') at <a href="' + ex + '/address/' + plan.address + '" target="_blank" rel="noopener">' + plan.address + '</a>' +
+      (plan.deployTx ? '<br>Deploy tx <a href="' + ex + '/tx/' + plan.deployTx + '" target="_blank" rel="noopener">' + short(plan.deployTx) + '</a>' : '') +
+      (d && d.totalSupply !== null ? '<br>Total supply so far: ' + fmt(d.totalSupply) : '') +
+      (mint ? '<br>Test mint confirmed: supply ' + mint.totalSupply + ', tokenURI resolves to on-chain JSON metadata' + (mint.tokenName ? ' ("' + escapeHtml(mint.tokenName) + '")' : '') + ' · <a href="' + ex + '/tx/' + mint.txHash + '" target="_blank" rel="noopener">mint tx</a>' : '') +
+      '</div>' +
+      '<div class="approve-row"><button id="jz-mint"' + (jz.busy ? ' disabled' : '') + '>Mint one (testnet)</button>' +
+      '<button id="jz-again" class="ghost">Prepare another testnet launch</button></div>' + status();
+    box.innerHTML = html;
+    judgeAct('jz-mint', 'Minting on testnet', async () => { await judgeFetch('/api/judge/mint', { slug: plan.slug }); });
+    judgeAct('jz-again', null, async () => { jz.pkg = null; jz.fresh = true; jz.selectedSlug = st.next; });
+    return;
+  }
+
+  // An approved plan waiting for its deploy.
+  if (plan && plan.status === 'approved') {
+    html += '<div class="banner ok"><strong>Approved for testnet:</strong> ' + escapeHtml(plan.name) +
+      ' (' + escapeHtml(plan.symbol) + ') · predicted address <a href="' + ex + '/address/' + plan.predictedAddress + '" target="_blank" rel="noopener">' + plan.predictedAddress + '</a></div>' +
+      '<div class="approve-row"><button id="jz-deploy"' + (jz.busy || lowBal ? ' disabled' : '') + '>Deploy to BSC testnet</button></div>' +
+      (lowBal ? '<p class="note">Deployment is disabled until the deployer holds tBNB.</p>' : '') + status();
+    box.innerHTML = html;
+    judgeAct('jz-deploy', 'Deploying to BSC testnet', async () => { await judgeFetch('/api/judge/deploy', {}); });
+    return;
+  }
+
+  // A decided (rejected) plan.
+  if (plan && plan.status === 'rejected') {
+    html += '<div class="banner no"><strong>Rejected:</strong> ' + escapeHtml(plan.name) + ' — nothing was deployed.</div>' +
+      '<button id="jz-again">Prepare another testnet launch</button>';
+    box.innerHTML = html;
+    judgeAct('jz-again', null, async () => { jz.pkg = null; jz.fresh = true; jz.selectedSlug = st.next; });
+    return;
+  }
+
+  // A draft plan with a prepared package: preview + approval.
+  if (plan && plan.status === 'draft' && jz.pkg && jz.pkg.slug === plan.slug) {
+    const pkg = jz.pkg;
+    const theme = st.queue.find((t) => t.slug === pkg.slug);
+    html += '<div class="steps"><span class="step done">0 · Mock ID</span><span class="step done">1 · Theme</span><span class="step done">2 · Terms</span><span class="step on">3 · Preview</span><span class="step">4 · Approve &amp; deploy</span></div>' +
+      '<div class="wizard-grid"><div class="art">' + artSvg(theme.pixels, 168) + '<div class="art-cap">' + escapeHtml(pkg.english) + ' emblem — ' + escapeHtml(pkg.symbol) + '</div></div>' +
+      '<div><h3>' + escapeHtml(pkg.name) + ' <span class="sym">' + escapeHtml(pkg.symbol) + '</span></h3><div class="kv-list">' +
+      kv('Max supply', fmt(pkg.terms.supply)) +
+      kv('Free first mints', fmt(pkg.terms.freeSupply)) +
+      kv('Mint price after free', pkg.terms.priceBnb + ' tBNB') +
+      kv('Owner / payout (testnet)', short(pkg.owner)) +
+      kv('Agent ID gate (mock)', '<a href="' + ex + '/address/' + pkg.agentId + '" target="_blank" rel="noopener">' + short(pkg.agentId) + '</a>') +
+      (pkg.compiled ? kv('Predicted testnet address', '<a href="' + ex + '/address/' + pkg.predictedAddress + '" target="_blank" rel="noopener">' + pkg.predictedAddress + '</a>') : kv('Compile', '<span class="err">' + escapeHtml(pkg.compileError || 'not compiled') + '</span>')) +
+      '</div>' +
+      '<div class="approve-row"><button id="jz-approve">Approve testnet launch</button><button id="jz-reject" class="ghost">Reject</button></div>' +
+      status() + '</div></div>';
+    box.innerHTML = html;
+    judgeAct('jz-approve', 'Recording approval', async () => {
+      const data = await judgeFetch('/api/judge/approve', { slug: pkg.slug });
+      jz.state.plan = data.plan; jz.pkg = null;
+    });
+    judgeAct('jz-reject', 'Recording rejection', async () => {
+      const data = await judgeFetch('/api/judge/reject', { slug: pkg.slug });
+      jz.state.plan = data.plan; jz.pkg = null;
+    });
+    return;
+  }
+
+  // Steps 1-2: pick a theme and terms, prepare the testnet package.
+  const unlaunched = st.queue.filter((t) => !t.launched);
+  const theme = st.queue.find((t) => t.slug === jz.selectedSlug) || unlaunched[0];
+  if (!theme) {
+    box.innerHTML = html + '<p class="note">The launch queue is empty — every queued theme has launched.</p>';
+    return;
+  }
+  jz.selectedSlug = theme.slug;
+  const d = st.defaults;
+  html += '<div class="steps"><span class="step done">0 · Mock ID</span><span class="step on">1 · Theme</span><span class="step">2 · Terms</span><span class="step">3 · Preview</span><span class="step">4 · Approve &amp; deploy</span></div>' +
+    '<div class="wizard-grid"><div class="art">' + artSvg(theme.pixels, 168) + '<div class="art-cap">Pixel art preview — ' + escapeHtml(theme.english) + '</div></div>' +
+    '<div><label class="field-label" for="jz-theme">Testnet launch</label>' +
+    '<select id="jz-theme" class="field">' + unlaunched.map((t) =>
+      '<option value="' + t.slug + '"' + (t.slug === theme.slug ? ' selected' : '') + '>' + escapeHtml(t.english) + ' (' + escapeHtml(t.symbol) + ')</option>').join('') + '</select>' +
+    '<p class="note">' + escapeHtml(theme.story) + '</p>' +
+    '<div class="terms">' +
+    '<label>Max supply <input id="jz-supply" class="field" type="number" min="1" max="10000" value="' + d.supply + '"></label>' +
+    '<label>Free supply <input id="jz-free" class="field" type="number" min="0" value="' + d.freeSupply + '"></label>' +
+    '<label>Mint price (tBNB) <input id="jz-price" class="field" type="number" step="0.0001" min="0.0001" max="1" value="' + d.priceBnb + '"></label>' +
+    '<label>Max / wallet <input id="jz-max" class="field" type="number" min="1" max="10" value="' + d.maxPerWallet + '"></label>' +
+    '</div>' +
+    '<button id="jz-generate"' + (jz.busy ? ' disabled' : '') + '>Generate testnet package</button>' + status() +
+    '</div></div>';
+  box.innerHTML = html;
+  $('jz-theme').addEventListener('change', (e) => { jz.selectedSlug = e.target.value; jz.error = null; renderJudge(); });
+  judgeAct('jz-generate', 'Compiling the testnet package', async () => {
+    const terms = {
+      supply: parseInt($('jz-supply').value, 10),
+      freeSupply: parseInt($('jz-free').value, 10),
+      priceBnb: parseFloat($('jz-price').value),
+      maxPerWallet: parseInt($('jz-max').value, 10),
+      royaltyBps: 500,
+    };
+    const data = await judgeFetch('/api/judge/prepare', { slug: jz.selectedSlug, terms });
+    jz.pkg = data.package;
+    jz.state.plan = data.plan;
+    jz.fresh = false;
+  });
+}
+
+refreshJudge();

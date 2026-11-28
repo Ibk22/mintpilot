@@ -49,7 +49,7 @@ the live dashboard first, then the launch wizard with the agent loop.
 ## 2. Launch wizard + agent loop (agent deploy flow)
 
 Status: built 2026-11-22 (prepare + approval). Judge-mode testnet deploy
-is the next step, not built yet.
+built 2026-11-25 (see the judge-mode bullet below).
 
 ### Requirements
 
@@ -67,8 +67,21 @@ is the next step, not built yet.
   broadcast. Approval is recorded in `data/launch-plan.json`; the package
   (source, `build_info.json`, `calldata.txt`) is saved under
   `data/launches/<slug>/`.
-- **Judge mode (next step, not built yet):** the same flow deploys for real
-  on BSC testnet, so judges can trigger a full deploy themselves.
+- **Judge mode (built 2026-11-25, `lib/judge.js`):** the same flow deploys
+  for real on BSC testnet (chain 97), so judges can trigger a full deploy
+  themselves. Implementation notes: the pipeline is reused with testnet
+  overrides (owner/payout = a dedicated testnet-only deployer key in
+  `data/judge-deployer.json`, gitignored, mode 0600; the Agent ID gate
+  points at `judge/MockAgentID.sol`, a testnet-only stand-in, because the
+  real Agent ID contract is mainnet-only; the salt preimage gains a
+  `-testnet` suffix). Signing uses Foundry's `cast`; judge state is
+  scoped per-RPC under `data/judge*` so a local rehearsal can never be
+  mistaken for a testnet deployment. Verified end to end on 2026-11-25
+  against a local mirror etched with the real testnet factory code:
+  mock deploy, prepare, approve, CREATE2 deploy landing exactly on the
+  predicted address, free first mint, paid mint at `cost()`, `tokenURI`
+  decoding to the token metadata. The public-testnet broadcast uses the
+  identical code path and waits only on faucet tBNB for the deployer.
 - **Mainnet:** the app prepares only. Broadcasting stays in the owner's
   Binance wallet flow — the app prepares, the wallet signs. There is no
   in-app wallet signing and no sweeping of real funds. Daily mainnet
@@ -94,6 +107,10 @@ is the next step, not built yet.
   Terms are editable in the wizard and validated server-side.
 
 ## 3. Insights feed (v1, rule-based)
+
+Status: built 2026-11-25 — `buildInsights` in `server.js`, computed from
+the same live reads as the dashboard and returned with `/api/collections`;
+rendered above the collections table.
 
 - Plain-language notes generated from dashboard data, e.g. "Dragon is
   minting twice as fast as Pixiu", "0.0008 BNB is waiting in Pixiu".
