@@ -1,0 +1,30 @@
+# MintPilot on Render (free tier) — public link for the Kiroween judges.
+# Deploy: connect this repo in Render and it picks this file up.
+# Free tier notes, stated plainly:
+# - $0, no card required.
+# - The service SLEEPS after 15 minutes with no traffic; the first visit
+#   after a sleep takes ~30-60s to wake. That is the price of free.
+# - No persistent disk on free: judge state starts empty on each deploy,
+#   which is correct for judges (they run Deploy mock -> Prepare -> Approve
+#   -> Deploy -> Mint themselves). The dashboard itself reads live from BSC.
+# Secrets (set in the Render dashboard, never in this file):
+# - JUDGE_DEPLOYER_JSON: the full contents of data/judge-deployer.json
+#   (testnet-only key, ~0.1 tBNB). Never commit it, never paste it in chat.
+services:
+  - type: web
+    name: mintpilot
+    env: node
+    plan: free
+    buildCommand: bash scripts/render-build.sh
+    startCommand: bash scripts/render-entrypoint.sh
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: JUDGE_RPC
+        value: https://data-seed-prebsc-1-s1.bnbchain.org:8545
+      - key: CAST_PATH
+        value: ./scripts/cast-bsc.sh
+      - key: SOLC_PATH
+        value: ./.tools/bin/solc
+      - key: JUDGE_DEPLOYER_JSON
+        sync: false
